@@ -11,10 +11,13 @@ extension is a from-scratch reimplementation of its diagram editor as a VS Code
 custom editor, reading and writing the exact same `.fzm` file format, so it's a
 drop-in replacement for the desktop GUI.
 
-## Release vs pre-release
+## Install
 
-Two channels, same `.fzm` files — switch whenever you like from the extension's
-page in VS Code.
+Install **Fizzim FSM Editor** from the VS Code Marketplace, then open any `.fzm`
+file or run **Fizzim: New Diagram** from the Command Palette.
+
+Two channels ship from this one extension, with the same `.fzm` files — switch
+whenever you like from the extension's page in VS Code.
 
 - **Release (1.x)** — the stable build, and what you get by default.
 - **Pre-release (2.x)** — adds canvas panning, zoom-to-cursor, drag-to-connect
@@ -83,10 +86,31 @@ npm test             # unit tests (node --test)
 npm run package      # produce a .vsix
 ```
 
+## How this was built
+
+This is a **vibe-coded project**: written collaboratively with
+**[Claude](https://claude.com/claude-code)** (Anthropic) and a **local Qwen 3.6**
+model, working from the original Fizzim Java source as the behavioral spec. The
+port is deliberately literal — each piece mirrors a specific part of the original
+so behavior stays faithful. The `.fzm` bytes and the generated HDL are verified
+byte-for-byte against the original generator across the whole example corpus.
+
+## Credits
+
+**Fizzim** was created by **Zimmer Design Services** (Michael Zimmer) and
+contributors, and is a free/open-source tool — see
+[fizzim.com](http://www.fizzim.com/). This project is a derivative work that
+depends on and reimplements their design and file format; none of the original
+FSM-to-HDL cleverness is ours. Huge thanks to the Fizzim authors for building and
+open-sourcing such a useful tool.
+
+If you use FSM-to-HDL generation in real work, please support and cite the
+upstream Fizzim project.
+
+Fizzim itself is not affiliated with this project; this is an independent,
+open-source reimplementation of its editor for VS Code.
+
 ## License
 
 GPL-3.0-or-later, as a derivative of [Fizzim](http://www.fizzim.com/)
 (© Zimmer Design Services). See [LICENSE](LICENSE).
-
-Fizzim itself is not affiliated with this project; this is an independent,
-open-source reimplementation of its editor for VS Code.

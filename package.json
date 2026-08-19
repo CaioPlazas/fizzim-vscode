@@ -25,10 +25,6 @@
     "type": "git",
     "url": "https://github.com/CaioPlazas/fizzim-vscode.git"
   },
-  "bugs": {
-    "url": "https://github.com/CaioPlazas/fizzim-vscode/issues"
-  },
-  "homepage": "https://github.com/CaioPlazas/fizzim-vscode#readme",
   "engines": {
     "vscode": "^1.85.0"
   },
@@ -118,5 +114,9 @@
     "esbuild": "^0.24.0",
     "ts-node": "^10.9.2",
     "typescript": "^5.6.0"
-  }
+  },
+  "bugs": {
+    "url": "https://github.com/CaioPlazas/fizzim-vscode/issues"
+  },
+  "homepage": "https://github.com/CaioPlazas/fizzim-vscode#readme"
 }

@@ -1,5 +1,13 @@
 # Changelog
 
+Newest first, one section per released version on this line. `release.sh` reads the
+section matching the version being released and uses its heading as the GitHub Release
+title and its body as the release notes, so a release with no section here fails rather
+than shipping blank notes.
+
+This file is per release line: `release/1.x` carries v1's history and `main` carries v2's.
+A merge forward will conflict here, and the correct resolution is to keep each line's own.
+
 ## 1.5.7 — dragging & moving fixes
 
 - **Stub arrows no longer shrink while you drag a state.** The longer the drag,

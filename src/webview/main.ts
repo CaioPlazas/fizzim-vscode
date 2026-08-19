@@ -607,8 +607,8 @@ function main(): void {
     // writes negative coordinates that can never be clicked or marquee-
     // selected again (only Ctrl+Z recovers it). Deliberately NOT Java's full
     // [0,maxW]x[0,maxH] clamp: growing the canvas by dragging past the
-    // bottom-right is an intentional feature here (NEXT_STEP.md round 2, STEP
-    // 10), and v2's pan/zoom relies on being able to do it.
+    // bottom-right is an intentional feature here, and v2's pan/zoom relies on
+    // being able to do it.
     const x = Math.max(0, raw.x), y = Math.max(0, raw.y);
     if (drag.kind === 'state') {
       const dx = x - drag.startMouseX, dy = y - drag.startMouseY;
