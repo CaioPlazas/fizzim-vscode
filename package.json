@@ -308,7 +308,7 @@
     "watch": "esbuild src/extension.ts --bundle --platform=node --external:vscode --outfile=dist/extension.js --watch & esbuild src/webview/main.ts --bundle --platform=browser --outfile=dist/webview.js --watch",
     "test": "node --test --require ts-node/register src/fzm/*.test.ts src/webview/*.test.ts",
     "golden": "node --require ts-node/register scripts/golden.ts",
-    "package": "npx --yes @vscode/vsce package --no-dependencies -o fizzim-vscode-demo.vsix"
+    "package": "npx --yes @vscode/vsce package --no-dependencies -o fizzim-vscode.vsix"
   },
   "devDependencies": {
     "@types/node": "^18.19.0",

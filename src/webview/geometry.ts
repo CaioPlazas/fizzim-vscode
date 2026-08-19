@@ -379,8 +379,8 @@ function crossPageOffset(doc: FzmDocument, t: FzmTransition, side: 'start' | 'en
 // sizes DrawArea to exactly maxW x maxH, DrawArea.mouseDragged:738-748 clamps
 // the cursor into it, and moveOnResize drags objects back in when the page
 // shrinks - so a state can never travel far from the page edge the connector
-// is pinned to. This port deliberately dropped that clamp (NEXT_STEP.md round
-// 2, STEP 10: growing the canvas by dragging past the edge is a feature), which
+// is pinned to. This port deliberately dropped that clamp - growing the canvas
+// by dragging past the edge is a feature here, not an accident - which
 // turned the re-dock into a visible defect - drag a group toward the right
 // border and the pentagon stayed welded to pageSizeW-50 while its anchor kept
 // going, collapsing the connector to nothing and then inverting it. Translating
@@ -444,8 +444,8 @@ export function recomputeCrossPage(doc: FzmDocument, t: FzmTransition): void {
 // on any page-size change (pageS/pageSC sit at pageSizeW-50/-70 - stale after
 // a resize until some endpoint state happens to move). Java's companion
 // moveOnResize (pulling states/text back onto a shrunk page) is deliberately
-// NOT ported - clamping objects to the page was already skipped by design
-// (NEXT_STEP.md round 2, STEP 10) so dragging/growing the canvas keeps working.
+// NOT ported - clamping objects to the page was already skipped by design, so
+// dragging/growing the canvas keeps working.
 export function updatePageConnectors(doc: FzmDocument): void {
   const pageOf = new Map(doc.states.map((s) => [s.name, s.page]));
   for (const t of doc.transitions) {

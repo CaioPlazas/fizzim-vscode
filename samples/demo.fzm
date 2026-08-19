@@ -956,6 +956,9 @@ false
 <LineWidth>
 1
 </LineWidth>
+<CustomArgs>
+
+</CustomArgs>
 ## END PREFERENCES
 ## START OBJECTS
 <textObj>
@@ -1173,7 +1176,7 @@ fzm_globalTable
             ABS
             </status>
          <value>
-         READ
+         READ1
             <status>
             LOCAL
             </status>
@@ -1341,13 +1344,13 @@ fzm_globalTable
    632
    </x0>
    <y0>
-   211
+   210
    </y0>
    <x1>
    762
    </x1>
    <y1>
-   341
+   340
    </y1>
    <reset>
    false
@@ -1953,7 +1956,7 @@ fzm_globalTable
    IDLE
    </startState>
    <endState>
-   READ
+   READ1
    </endState>
    <startPtX>
    529.0
@@ -1965,7 +1968,7 @@ fzm_globalTable
    647.0
    </endPtX>
    <endPtY>
-   234.0
+   233.0
    </endPtY>
    <startCtrlPtX>
    567.0
@@ -1977,7 +1980,7 @@ fzm_globalTable
    630.0
    </endCtrlPtY>
    <endCtrlPtY>
-   205.0
+   204.0
    </endCtrlPtY>
    <startStateIndex>
    2
@@ -2182,10 +2185,10 @@ fzm_globalTable
             </status>
          </resetval>
          <x2Obj>
-         0
+         34
          </x2Obj>
          <y2Obj>
-         0
+         2
          </y2Obj>
          <page>
          1
@@ -2238,10 +2241,10 @@ fzm_globalTable
             </status>
          </resetval>
          <x2Obj>
-         0
+         34
          </x2Obj>
          <y2Obj>
-         0
+         2
          </y2Obj>
          <page>
          1
@@ -2249,7 +2252,7 @@ fzm_globalTable
       </ds>
    </attributes>
    <startState>
-   READ
+   READ1
    </startState>
    <endState>
    DLY
@@ -2258,7 +2261,7 @@ fzm_globalTable
    655.0
    </startPtX>
    <startPtY>
-   325.0
+   324.0
    </startPtY>
    <endPtX>
    459.0
@@ -2270,7 +2273,7 @@ fzm_globalTable
    631.0
    </startCtrlPtX>
    <startCtrlPtY>
-   372.0
+   371.0
    </startCtrlPtY>
    <endCtrlPtY>
    523.0
@@ -2425,10 +2428,10 @@ fzm_globalTable
             </status>
          </resetval>
          <x2Obj>
-         41
+         -17
          </x2Obj>
          <y2Obj>
-         27
+         -15
          </y2Obj>
          <page>
          1
@@ -2439,7 +2442,7 @@ fzm_globalTable
    DLY
    </startState>
    <endState>
-   READ
+   READ1
    </endState>
    <startPtX>
    444.0
@@ -2451,7 +2454,7 @@ fzm_globalTable
    640.0
    </endPtX>
    <endPtY>
-   308.0
+   307.0
    </endPtY>
    <startCtrlPtX>
    467.0
@@ -2463,7 +2466,7 @@ fzm_globalTable
    575.0
    </endCtrlPtY>
    <endCtrlPtY>
-   315.0
+   314.0
    </endCtrlPtY>
    <startStateIndex>
    31
