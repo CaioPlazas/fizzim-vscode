@@ -2,6 +2,8 @@
 // (prompt/alert/confirm) are no-ops in a VS Code webview, so property editing
 // (mirroring Java's StateProperties/TransProperties) is built from DOM.
 
+import { enterOnButton, isTopModal, markModal } from './modal';
+
 export type Field =
   | { kind: 'text'; key: string; label: string; value: string }
   | { kind: 'checkbox'; key: string; label: string; value: boolean }
@@ -27,6 +29,7 @@ function makeBackdrop(): HTMLDivElement {
   backdrop.style.alignItems = 'center';
   backdrop.style.justifyContent = 'center';
   backdrop.style.zIndex = '2000';
+  markModal(backdrop);
   return backdrop;
 }
 
@@ -204,11 +207,14 @@ export function showForm(title: string, fields: Field[]): Promise<FormResult | n
       return out;
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Enter') {
+      if (!isTopModal(backdrop)) return;
+      if (e.key === 'Enter' && !enterOnButton(e)) {
         e.preventDefault();
+        e.stopPropagation();
         cleanup(collect());
       } else if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopPropagation();
         cleanup(null);
       }
     };
@@ -249,8 +255,10 @@ export function showMessage(message: string): Promise<void> {
       resolve();
     };
     const onKey = (e: KeyboardEvent) => {
+      if (!isTopModal(backdrop)) return;
       if (e.key === 'Enter' || e.key === 'Escape') {
         e.preventDefault();
+        e.stopPropagation();
         cleanup();
       }
     };
@@ -290,11 +298,14 @@ export function showConfirm(message: string): Promise<boolean> {
       resolve(result);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Enter') {
+      if (!isTopModal(backdrop)) return;
+      if (e.key === 'Enter' && !enterOnButton(e)) {
         e.preventDefault();
+        e.stopPropagation();
         cleanup(true);
       } else if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopPropagation();
         cleanup(false);
       }
     };

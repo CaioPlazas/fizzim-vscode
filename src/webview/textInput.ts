@@ -3,6 +3,8 @@
 // Java's JOptionPane.showInputDialog: a modal box with a text field, OK/Cancel,
 // Enter to submit, Escape to cancel. Resolves to the entered string, or null
 // if cancelled.
+import { enterOnButton, isTopModal, markModal } from './modal';
+
 export function promptText(message: string, initial = ''): Promise<string | null> {
   return new Promise((resolve) => {
     const backdrop = document.createElement('div');
@@ -13,6 +15,7 @@ export function promptText(message: string, initial = ''): Promise<string | null
     backdrop.style.alignItems = 'center';
     backdrop.style.justifyContent = 'center';
     backdrop.style.zIndex = '2000';
+    markModal(backdrop);
 
     const box = document.createElement('div');
     box.style.background = 'var(--vscode-editorWidget-background, #252526)';
@@ -72,11 +75,14 @@ export function promptText(message: string, initial = ''): Promise<string | null
     const submit = () => cleanup(input.value.length > 0 ? input.value : null);
 
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Enter') {
+      if (!isTopModal(backdrop)) return;
+      if (e.key === 'Enter' && !enterOnButton(e)) {
         e.preventDefault();
+        e.stopPropagation();
         submit();
       } else if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopPropagation();
         cleanup(null);
       }
     };

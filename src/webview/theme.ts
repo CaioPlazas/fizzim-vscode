@@ -86,16 +86,30 @@ export function makeTheme(mode: SurfaceMode, vars: ThemeVars = {}): Theme {
   };
 }
 
-// `color` at `alpha`, as an rgba() string. Handles the #rgb / #rrggbb forms VS
-// Code themes use; anything else (a named color, an existing rgba()) is passed
-// through unchanged rather than guessed at.
+// `color` at `alpha`, as an rgba() string. Handles the forms VS Code emits for
+// theme colors: #rgb, #rgba, #rrggbb, #rrggbbaa and rgb()/rgba(). A color that
+// is already translucent keeps its own alpha, scaled by `alpha` - passing it
+// through unchanged painted hover fills and the marquee at full theme
+// strength. Anything else (a named color) is returned unchanged.
 export function withAlpha(color: string, alpha: number): string {
-  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color.trim());
-  if (!hex) return color;
-  let h = hex[1];
-  if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
-  const n = parseInt(h, 16);
-  return `rgba(${(n >> 16) & 0xff}, ${(n >> 8) & 0xff}, ${n & 0xff}, ${alpha})`;
+  const c = color.trim();
+  let r: number, g: number, b: number, a = 1;
+  const hex = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(c);
+  const fn = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,/]+([\d.]+)(%?))?\s*\)$/i.exec(c);
+  if (hex) {
+    let h = hex[1];
+    if (h.length <= 4) h = [...h].map((ch) => ch + ch).join('');
+    r = parseInt(h.slice(0, 2), 16);
+    g = parseInt(h.slice(2, 4), 16);
+    b = parseInt(h.slice(4, 6), 16);
+    if (h.length === 8) a = parseInt(h.slice(6, 8), 16) / 255;
+  } else if (fn) {
+    [r, g, b] = [fn[1], fn[2], fn[3]].map(Number);
+    if (fn[4] !== undefined) a = Number(fn[4]) / (fn[5] ? 100 : 1);
+  } else {
+    return color;
+  }
+  return `rgba(${r}, ${g}, ${b}, ${+(a * alpha).toFixed(3)})`;
 }
 
 /**

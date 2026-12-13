@@ -8,6 +8,49 @@ than shipping blank notes.
 This file is per release line: `release/1.x` carries v1's history and `main` carries v2's.
 A merge forward will conflict here, and the correct resolution is to keep each line's own.
 
+## 2.0.10 — display, dialog and sync fixes (pre-release)
+
+Same fix set as stable 1.5.8, plus four that only affect this line.
+
+- **The diagram no longer goes black after a drag.** Releasing a dragged object
+  cleared the canvas without repainting it, so it stayed blank until the mouse
+  moved onto another object. It also repaints after a graphics reset, when the
+  tab is shown again, and no longer goes blank at very high zoom.
+- **Files with Windows (CRLF) line endings keep your selection.** Every edit used
+  to bounce back as an outside change, clearing the selection and edit bar.
+- **A file containing `</script>` opens normally** instead of as a blank editor.
+- **Dialogs own the keyboard.** Delete, Enter and the arrow keys no longer act on
+  the diagram behind an open dialog; Escape closes only the top-most dialog; Enter
+  on a focused Cancel button cancels, and Space activates a focused button
+  instead of entering pan mode.
+- **The right-click menu always opens**, closes with Escape, and scrolls when a
+  large diagram makes it taller than the window.
+- **Your text is protected while it doesn't parse.** If the same file is open as
+  text and is mid-edit, the diagram keeps the last good version and is read-only
+  until the text parses again, instead of overwriting it with a blank diagram.
+- **Adding a page clears the old multi-selection**, so Delete on the new page can
+  no longer remove objects from the previous one.
+- A drag or pan no longer keeps following the cursor after you Alt-Tab away.
+- Ctrl+wheel and trackpad pinch zoom smoothly instead of jumping to the limits.
+- **Generate HDL:** runs in the `.fzm` file's folder (relative `-warnout` paths and
+  `include_at_top_of_file` now resolve there), can be cancelled, shows the real
+  error, logs generator warnings to **Output → Fizzim**, and saves SystemVerilog
+  as `.sv`.
+
+Only on this line:
+
+- **Edit-bar changes survive clicking away.** A name or equation typed in the bar
+  and left by clicking another object is now applied and saved.
+- **Selecting a single object with the box (or Ctrl+click) shows it as
+  selected** instead of "No selection"; Ctrl+click now adds to the current
+  selection.
+- **Themes with translucent accent colours** no longer paint the hover highlight
+  and selection box fully opaque.
+- **Switching Paper/Theme updates every open diagram**, not just the one you
+  clicked in.
+
+The `.fzm` file format and the generated HDL are unchanged.
+
 ## 2.0.9 — dragging & moving fixes (pre-release)
 
 Same fix set as stable 1.5.7, plus one that only affects this line.

@@ -5,11 +5,27 @@ export interface MenuItem {
 
 let currentMenu: HTMLDivElement | null = null;
 
+// One set of dismiss listeners for whichever menu is open, removed with it.
+// They used to be per-menu and only removed themselves when they fired - an
+// item click (which stops propagation) left one behind, and that stale
+// listener then closed the NEXT menu the instant it opened.
+const onDismissKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeMenu(); };
+const onDismissClick = (e: Event) => {
+  if (currentMenu && e.target instanceof Node && currentMenu.contains(e.target)) return;
+  closeMenu();
+};
+const onDismiss = () => closeMenu();
+
 function closeMenu(): void {
   if (currentMenu) {
     currentMenu.remove();
     currentMenu = null;
   }
+  document.removeEventListener('click', onDismissClick, true);
+  document.removeEventListener('contextmenu', onDismissClick, true);
+  document.removeEventListener('keydown', onDismissKey, true);
+  window.removeEventListener('blur', onDismiss);
+  window.removeEventListener('resize', onDismiss);
 }
 
 export interface MenuOptions {
@@ -36,6 +52,11 @@ export function showContextMenu(clientX: number, clientY: number, items: MenuIte
   menu.style.zIndex = '1000';
   menu.style.minWidth = '160px';
   menu.style.boxShadow = '0 2px 8px rgba(0,0,0,0.3)';
+  // A state's menu lists one "add transition" item per other state; on a big
+  // diagram it outgrows the view and the items at the bottom were unreachable.
+  menu.style.maxHeight = '100vh';
+  menu.style.overflowY = 'auto';
+  menu.style.boxSizing = 'border-box';
 
   for (const item of items) {
     const el = document.createElement('div');
@@ -75,14 +96,12 @@ export function showContextMenu(clientX: number, clientY: number, items: MenuIte
     menu.style.left = `${Math.max(0, clientX - rect.width)}px`;
   }
 
-  const dismiss = () => {
-    closeMenu();
-    document.removeEventListener('click', dismiss);
-    document.removeEventListener('contextmenu', dismiss);
-  };
-  // defer so the contextmenu event that opened this menu doesn't immediately close it
-  setTimeout(() => {
-    document.addEventListener('click', dismiss);
-    document.addEventListener('contextmenu', dismiss);
-  }, 0);
+  // Capture phase, so a click or right-click elsewhere closes the menu before
+  // anything else handles it. Added while the opening event is already past
+  // the document's capture phase, so that event can't close its own menu.
+  document.addEventListener('click', onDismissClick, true);
+  document.addEventListener('contextmenu', onDismissClick, true);
+  document.addEventListener('keydown', onDismissKey, true);
+  window.addEventListener('blur', onDismiss);
+  window.addEventListener('resize', onDismiss);
 }

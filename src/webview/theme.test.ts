@@ -64,8 +64,13 @@ test('grid dots are ink at low alpha, so they read on paper and on any theme', (
   assert.equal(makeTheme('theme', DARK).grid, 'rgba(204, 204, 204, 0.22)');
 });
 
-test('withAlpha expands both hex forms and passes non-hex through', () => {
+test('withAlpha expands hex forms, scales an existing alpha, passes names through', () => {
   assert.equal(withAlpha('#0078d4', 0.12), 'rgba(0, 120, 212, 0.12)');
   assert.equal(withAlpha('#fff', 0.5), 'rgba(255, 255, 255, 0.5)');
-  assert.equal(withAlpha('rgba(1, 2, 3, 0.4)', 0.5), 'rgba(1, 2, 3, 0.4)');
+  // Already translucent theme colors keep their alpha, scaled.
+  assert.equal(withAlpha('rgba(1, 2, 3, 0.4)', 0.5), 'rgba(1, 2, 3, 0.2)');
+  assert.equal(withAlpha('#ff000080', 0.5), 'rgba(255, 0, 0, 0.251)');
+  assert.equal(withAlpha('#f008', 1), 'rgba(255, 0, 0, 0.533)');
+  assert.equal(withAlpha('rgb(10 20 30 / 50%)', 0.5), 'rgba(10, 20, 30, 0.25)');
+  assert.equal(withAlpha('transparent', 0.5), 'transparent');
 });

@@ -320,6 +320,12 @@ export function buildEditBar(container: HTMLElement, host: EditBarHost): { refre
   window.addEventListener('resize', updatePager);
 
   const build = () => {
+    // A field mid-edit is about to be thrown away (the user clicked another
+    // object). Blur it first so its change handler - rename, equation, the
+    // commit of a live field - runs against the object it was editing;
+    // Chromium doesn't fire change for an element that is already removed.
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && container.contains(active)) active.blur();
     container.classList.toggle('expanded', expanded);
     const doc = host.getDoc();
     const sel = host.getSelection();
