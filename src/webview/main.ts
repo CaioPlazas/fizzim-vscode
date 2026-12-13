@@ -31,6 +31,7 @@ import {
   transitionDialogAttributes,
 } from './edit';
 import { showContextMenu } from './contextMenu';
+import { anyModalOpen } from './modal';
 import { promptText } from './textInput';
 import { Field, showConfirm, showForm, showMessage } from './formDialog';
 import { showAttributeDialog } from './attributeDialog';
@@ -288,14 +289,25 @@ function main(): void {
   // the way to the screen. render() scales its transform by zoom x dpr to match.
   // Mouse math is unaffected: getBoundingClientRect is CSS pixels either way.
   const dpr = () => window.devicePixelRatio || 1;
+  // Chromium refuses a canvas over 16384px a side (16384^2 is also its area
+  // cap) and silently draws nothing. A big page at high zoom on a HiDPI screen
+  // gets there, so trade a little sharpness for a canvas that still shows.
+  const MAX_CANVAS_SIDE = 16384;
+  let bufScale = 1;
+  // Assigning canvas.width/height wipes the bitmap even when the size is
+  // unchanged, so resize() always repaints. A drag release used to call it
+  // without redrawing, leaving the canvas blank (the editor background showed
+  // through as black) until something else happened to redraw.
   const resize = () => {
     const { width, height } = computeBounds(doc, page);
     const w = Math.round(width * zoom);
     const h = Math.round(height * zoom);
-    canvas.width = Math.round(w * dpr());
-    canvas.height = Math.round(h * dpr());
+    bufScale = Math.min(dpr(), MAX_CANVAS_SIDE / Math.max(w, 1), MAX_CANVAS_SIDE / Math.max(h, 1));
+    canvas.width = Math.round(w * bufScale);
+    canvas.height = Math.round(h * bufScale);
     canvas.style.width = `${w}px`;
     canvas.style.height = `${h}px`;
+    redraw();
   };
   const countsEl = document.getElementById('counts');
   const updateCounts = () => {
@@ -303,12 +315,14 @@ function main(): void {
     const s = doc.states.filter((o) => o.page === page).length;
     const t = doc.transitions.filter((o) => o.page === page).length;
     const pageInfo = doc.tabs.length > 1 ? ` · page ${page}/${doc.tabs.length}` : '';
-    countsEl.textContent = `${s} states, ${t} transitions${pageInfo}`;
+    countsEl.textContent = textUnparseable
+      ? '⚠ File text does not parse - showing the last good diagram; edits are not saved until it is fixed'
+      : `${s} states, ${t} transitions${pageInfo}`;
   };
   const redraw = () => {
     const { fg, bg } = themeColors();
     render(ctx, doc, page, selection, {
-      zoom, fg, bg, dpr: dpr(), group, marquee,
+      zoom, fg, bg, dpr: bufScale, group, marquee,
       fontPx: doc.preferences.fontSize,
       fontName: doc.preferences.fontName,
       lineWidth: doc.preferences.lineWidth,
@@ -331,7 +345,14 @@ function main(): void {
   };
   // Push the current model back to the extension host, which writes it to the
   // TextDocument (making the tab dirty; Ctrl+S persists it to the .fzm file).
-  const commit = () => vscode.postMessage({ type: 'edit', text: serializeFzm(doc) });
+  // While the file's text doesn't parse (half-typed in a text editor beside
+  // this one, git conflict markers), the diagram keeps showing the last good
+  // version and stays read-only: committing would overwrite the user's text.
+  let textUnparseable = false;
+  const commit = () => {
+    if (textUnparseable) return;
+    vscode.postMessage({ type: 'edit', text: serializeFzm(doc) });
+  };
 
   // Page tabs (multi-page diagrams). doc.tabs[i] is the name of page i+1
   // (myPage is 1-indexed). Clicking a tab switches the visible page.
@@ -401,6 +422,9 @@ function main(): void {
       doc.tabs.push(`Page ${doc.tabs.length + 1}`);
       page = doc.tabs.length;
       selection = null;
+      group = [];
+      marquee = null;
+      drag = null;
       resize();
       redraw();
       renderPageTabs();
@@ -431,6 +455,11 @@ function main(): void {
     );
   };
   watchDprChanges();
+
+  // The browser can drop the canvas bitmap (GPU reset, sleep/resume, a long
+  // time hidden). Nothing else would repaint it until the next interaction.
+  canvas.addEventListener('contextrestored', () => redraw());
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) redraw(); });
 
   canvas.tabIndex = 0;
   canvas.style.outline = 'none';
@@ -600,6 +629,10 @@ function main(): void {
 
   window.addEventListener('mousemove', (e) => {
     if (!drag) return;
+    // The button was released where we couldn't see it (Alt-Tab, an OS dialog
+    // stealing focus): end the drag now rather than let the object follow a
+    // cursor with no button held.
+    if (e.buttons === 0) { endDrag(); return; }
     const raw = toCanvasCoords(e);
     // Clamp the cursor to non-negative model coordinates before it reaches any
     // drag handler (DrawArea.java:735-748 clamps the same way, cursor-side,
@@ -718,7 +751,7 @@ function main(): void {
     scheduleRedraw();
   });
 
-  window.addEventListener('mouseup', () => {
+  const endDrag = () => {
     if (drag && drag.kind === 'marquee') {
       if (marquee && dragMoved) {
         group = objectsInBox(doc, page, normRect(marquee.x0, marquee.y0, marquee.x1, marquee.y1));
@@ -730,7 +763,12 @@ function main(): void {
       redraw();
       return;
     }
-    if (drag && dragMoved) {
+    // Cleared BEFORE resize() repaints, or the final frame is drawn as if the
+    // drag were still on (label drag boxes left behind, hover suppressed).
+    const moved = !!drag && dragMoved;
+    drag = null;
+    dragTransitionBaseline = null;
+    if (moved) {
       // Grow (or shrink) the drawing surface to match where things ended up.
       // Without this, dragging an object past the current extent left it
       // unreachable until some unrelated action - a zoom, a page switch -
@@ -741,9 +779,8 @@ function main(): void {
       resize();
       commit(); // commit-on-release, like the Java app
     }
-    drag = null;
-    dragTransitionBaseline = null;
-  });
+  };
+  window.addEventListener('mouseup', endDrag);
 
   const deleteFromMenu = (sel: Selection) => {
     deleteSelection(doc, sel);
@@ -1105,6 +1142,9 @@ function main(): void {
   });
 
   window.addEventListener('keydown', (e) => {
+    // A dialog owns the keyboard: Delete/Enter/arrows/Ctrl+Z must not act on
+    // the diagram behind it (its OK would then apply to a stale index).
+    if (anyModalOpen()) return;
     // Don't hijack keys while typing in a dialog field.
     const el = e.target as HTMLElement | null;
     const inField = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT');
@@ -1464,7 +1504,12 @@ function main(): void {
     (e) => {
       if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
-      applyZoomAt(e.deltaY < 0 ? zoom * 1.1 : zoom / 1.1, e.clientX, e.clientY);
+      if (e.deltaY === 0) return; // horizontal scroll: not a zoom
+      // Proportional to the delta, capped at one 10% notch per event: a mouse
+      // wheel notch still steps 10%, a trackpad pinch (many tiny deltas) zooms
+      // smoothly instead of slamming into the 10%/400% limits.
+      const factor = Math.min(1.1, Math.max(1 / 1.1, Math.exp(-e.deltaY * 0.001)));
+      applyZoomAt(zoom * factor, e.clientX, e.clientY);
     },
     { passive: false }
   );
@@ -1474,7 +1519,14 @@ function main(): void {
   window.addEventListener('message', (e) => {
     const msg = e.data;
     if (msg && msg.type === 'externalUpdate' && typeof msg.text === 'string') {
-      doc = parseOrDefault(msg.text);
+      // A pending nudge commit would write the old doc over this update.
+      if (nudgeCommitTimer) { clearTimeout(nudgeCommitTimer); nudgeCommitTimer = null; }
+      // parseOrDefault's blank-file fallback is right on open, but here it
+      // would swap in a default diagram for text that is merely mid-edit.
+      const parsed = parseFzm(msg.text);
+      textUnparseable = parsed.tabs.length === 0;
+      if (textUnparseable) { drag = null; marquee = null; redraw(); return; }
+      doc = parsed;
       if (page > doc.tabs.length) page = 1;
       selection = null;
       group = [];

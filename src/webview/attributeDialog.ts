@@ -9,6 +9,7 @@
 import { ObjAttribute } from '../fzm/model';
 import { AttrRowEdit, attrCellEditable, attrColValue, colorIntToHex, hexToColorInt, newLocalAttribute } from './edit';
 import { Field, FormResult } from './formDialog';
+import { isTopModal, markModal } from './modal';
 
 const VIS_LABELS = ['No', 'Yes', 'Only non-default'];
 
@@ -70,6 +71,7 @@ export function showAttributeDialog(
     const backdrop = document.createElement('div');
     backdrop.style.cssText =
       'position:fixed;inset:0;background:rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;z-index:2000;';
+    markModal(backdrop);
 
     const box = document.createElement('div');
     box.style.cssText =
@@ -426,8 +428,10 @@ export function showAttributeDialog(
       resolve(result);
     };
     const onKey = (e: KeyboardEvent) => {
+      if (!isTopModal(backdrop)) return;
       if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopPropagation();
         cleanup(null);
       }
     };
@@ -437,5 +441,7 @@ export function showAttributeDialog(
 
     backdrop.appendChild(box);
     document.body.appendChild(backdrop);
+    // Take focus off the canvas so keys land in the dialog, not the diagram.
+    box.querySelector<HTMLElement>('input, select, button')?.focus();
   });
 }

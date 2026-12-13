@@ -3,6 +3,10 @@ import * as path from 'path';
 import { runCodegen } from './codegen';
 import { defaultDocument } from './fzm/model';
 import { serializeFzm } from './fzm/serializer';
+import { inlineJson, normalizeEol, ownEditTracker } from './sync';
+
+// Generator messages (fizzim.pl warnings, full error text). Created in activate().
+let output: vscode.OutputChannel | undefined;
 
 class FizzimEditorProvider implements vscode.CustomTextEditorProvider {
   public static readonly viewType = 'fizzim.editor';
@@ -27,23 +31,29 @@ class FizzimEditorProvider implements vscode.CustomTextEditorProvider {
     };
     webviewPanel.webview.html = getHtml(webviewPanel.webview, this.extensionUri, document.getText(), darkMode, defaults);
 
-    // Text we last wrote to the document ourselves (from a webview edit), so we
-    // can tell our own edits apart from external ones and avoid reloading the
-    // webview - which would wipe selection/interaction state mid-edit.
-    let lastSyncedText = document.getText();
+    // Our own edits (from the webview) must not be echoed back as external
+    // updates - reloading the webview wipes selection/interaction state.
+    const ownEdits = ownEditTracker();
 
     const changeSub = vscode.workspace.onDidChangeTextDocument((e) => {
       if (e.document.uri.toString() !== document.uri.toString()) return;
-      if (e.document.getText() === lastSyncedText) return; // our own edit, already reflected
-      lastSyncedText = e.document.getText();
-      webviewPanel.webview.postMessage({ type: 'externalUpdate', text: lastSyncedText });
+      if (e.contentChanges.length === 0) return; // dirty-state flip only (save/revert to same text)
+      if (ownEdits.isOwn(e.document.getText())) return;
+      webviewPanel.webview.postMessage({ type: 'externalUpdate', text: e.document.getText() });
     });
     webviewPanel.onDidDispose(() => changeSub.dispose());
 
     webviewPanel.webview.onDidReceiveMessage(async (msg) => {
       if (msg.type === 'edit') {
-        lastSyncedText = msg.text;
-        await updateTextDocument(document, msg.text);
+        // Identical text produces no change event, so it must not be tracked.
+        // Only safe to skip when nothing is in flight: otherwise the document
+        // is about to change and this text has to land after it.
+        if (ownEdits.idle() && normalizeEol(document.getText()) === normalizeEol(msg.text)) return;
+        ownEdits.sent(msg.text);
+        if (!(await updateTextDocument(document, msg.text).then(undefined, () => false))) {
+          ownEdits.dropped(msg.text);
+          vscode.window.showWarningMessage('Fizzim: the diagram change could not be written to the document.');
+        }
       } else if (msg.type === 'generate') {
         await generateHdl(document, msg.text, this.extensionUri, msg.language, msg.customArgs);
       } else if (msg.type === 'viewAsText') {
@@ -112,18 +122,36 @@ async function generateHdl(document: vscode.TextDocument, fzmText: string, exten
   const scriptPath = configuredScript || vscode.Uri.joinPath(extensionUri, 'resources', 'fizzim.pl').fsPath;
   const language = languageOverride || config.get<string>('language', 'verilog');
 
+  // Relative paths (customArgs like -warnout, include_at_top_of_file) resolve
+  // next to the .fzm, as when fizzim.pl is run by hand in that folder.
+  const cwd = document.uri.scheme === 'file' ? path.dirname(document.uri.fsPath) : undefined;
   const result = await vscode.window.withProgress(
-    { location: vscode.ProgressLocation.Notification, title: 'Generating HDL…' },
-    () => runCodegen(perlPath, scriptPath, language, fzmText, customArgs)
+    { location: vscode.ProgressLocation.Notification, title: 'Generating HDL…', cancellable: true },
+    (_progress, token) => {
+      const abort = new AbortController();
+      token.onCancellationRequested(() => abort.abort());
+      return runCodegen(perlPath, scriptPath, language, fzmText, customArgs, { cwd, signal: abort.signal }).then(
+        (r) => ({ ...r, cancelled: token.isCancellationRequested })
+      );
+    }
   );
+  if (result.cancelled) return;
+
+  const stderr = result.stderr.trim();
+  if (stderr) {
+    output?.appendLine(`--- ${path.basename(document.uri.fsPath)} (${language}) ${new Date().toLocaleString()}`);
+    output?.appendLine(stderr);
+  }
 
   if (!result.ok) {
-    const detail = result.error ?? result.stderr ?? 'unknown error';
-    vscode.window.showErrorMessage(`Code generation failed: ${detail.split('\n')[0]}`);
+    const detail = result.error || stderr || 'the generator produced no output';
+    const more = stderr ? ' (full text in Output → Fizzim)' : '';
+    const choice = await vscode.window.showErrorMessage(`Code generation failed: ${detail.split('\n')[0]}${more}`, ...(stderr ? ['Show Output'] : []));
+    if (choice) output?.show(true);
     return;
   }
 
-  const ext = language === 'vhdl' ? 'vhd' : 'v';
+  const ext = language === 'vhdl' ? 'vhd' : language === 'systemverilog' ? 'sv' : 'v';
   const base = document.uri.path.replace(/\.fzm$/i, '');
   const defaultUri = document.uri.with({ path: `${base}.${ext}` });
   const target = await vscode.window.showSaveDialog({
@@ -136,7 +164,7 @@ async function generateHdl(document: vscode.TextDocument, fzmText: string, exten
   await vscode.workspace.fs.writeFile(target, Buffer.from(result.stdout, 'utf8'));
   const doc = await vscode.workspace.openTextDocument(target);
   await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.Beside });
-  vscode.window.showInformationMessage(`Generated ${path.basename(target.fsPath)}`);
+  vscode.window.showInformationMessage(`Generated ${path.basename(target.fsPath)}${stderr ? ' - generator warnings in Output → Fizzim' : ''}`);
 }
 
 function getNonce(): string {
@@ -310,14 +338,16 @@ function getHtml(
   </div>
   <div id="canvas-wrap"><canvas id="canvas"></canvas></div>
   <div id="page-tabs"></div>
-  <script nonce="${nonce}">window.__FZM_TEXT__ = ${JSON.stringify(text)}; window.__FZM_DARK__ = ${darkMode ? 'true' : 'false'}; window.__FZM_DEFAULTS__ = ${JSON.stringify(defaults)};</script>
+  <script nonce="${nonce}">window.__FZM_TEXT__ = ${inlineJson(text)}; window.__FZM_DARK__ = ${darkMode ? 'true' : 'false'}; window.__FZM_DEFAULTS__ = ${inlineJson(defaults)};</script>
   <script nonce="${nonce}" src="${scriptUri}"></script>
 </body>
 </html>`;
 }
 
 export function activate(context: vscode.ExtensionContext): void {
+  output = vscode.window.createOutputChannel('Fizzim');
   context.subscriptions.push(
+    output,
     vscode.window.registerCustomEditorProvider(
       FizzimEditorProvider.viewType,
       new FizzimEditorProvider(context.extensionUri),

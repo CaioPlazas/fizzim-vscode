@@ -31,7 +31,12 @@ export function runCodegen(
   scriptPath: string,
   language: string,
   fzmText: string,
-  extraArgs = ''
+  extraArgs = '',
+  // cwd: where relative paths resolve - customArgs like `-warnout warn.txt`
+  // and the include_at_top_of_file attribute. Without it they resolved
+  // against the VS Code process's own directory, not the .fzm's folder.
+  // signal: aborting kills the generator (spawn's built-in support).
+  opts: { cwd?: string; signal?: AbortSignal } = {}
 ): Promise<CodegenResult> {
   return new Promise((resolve) => {
     let child;
@@ -43,6 +48,8 @@ export function runCodegen(
       // Generate HDL is reproducible: same input -> byte-identical output.
       child = spawn(perlPath, args, {
         stdio: ['pipe', 'pipe', 'pipe'],
+        cwd: opts.cwd,
+        signal: opts.signal,
         env: { ...process.env, PERL_HASH_SEED: '0', PERL_PERTURB_KEYS: '0' },
       });
     } catch (e) {
@@ -65,6 +72,10 @@ export function runCodegen(
       resolve({ ok, stdout, stderr });
     });
 
+    // A generator that exits before reading all of stdin makes the write fail
+    // with EPIPE; without a listener that is an uncaught error in the
+    // extension host. The exit code / stderr already tell the real story.
+    child.stdin.on('error', () => {});
     child.stdin.write(fzmText);
     child.stdin.end();
   });

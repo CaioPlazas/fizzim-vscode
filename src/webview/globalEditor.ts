@@ -25,6 +25,7 @@ import {
 } from './globals';
 import { showMessage } from './formDialog';
 import { colorIntToHex } from './edit';
+import { isTopModal, markModal } from './modal';
 
 const TABS = [
   { index: MACHINE, label: 'Machine' },
@@ -60,6 +61,7 @@ export function showGlobalEditor(doc: FzmDocument, initialTab = MACHINE): Promis
       position: 'fixed', inset: '0', background: 'rgba(0,0,0,0.4)',
       display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: '2000',
     } as CSSStyleDeclaration);
+    markModal(backdrop);
 
     const box = document.createElement('div');
     Object.assign(box.style, {
@@ -116,8 +118,10 @@ export function showGlobalEditor(doc: FzmDocument, initialTab = MACHINE): Promis
     };
     // Escape cancels, matching every other modal (textInput/formDialog/attributeDialog).
     const onKey = (e: KeyboardEvent) => {
+      if (!isTopModal(backdrop)) return;
       if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopPropagation();
         cleanup(null);
       }
     };
@@ -397,5 +401,7 @@ export function showGlobalEditor(doc: FzmDocument, initialTab = MACHINE): Promis
     renderTable();
     backdrop.appendChild(box);
     document.body.appendChild(backdrop);
+    // Take focus off the canvas so keys land in the dialog, not the diagram.
+    box.querySelector<HTMLElement>('input, select, button')?.focus();
   });
 }
